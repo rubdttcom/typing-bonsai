@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Typing Trainer</title>
+  <style>
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding-top: 40px;
+      background: #f5f5f5;
+      color: #222;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    #sentence {
+      font-size: 1.6rem;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+    #typed {
+      width: 600px;
+      max-width: 100%;
+      font-size: 1.2rem;
+      padding: 10px 14px;
+      border: 2px solid #ccc;
+      border-radius: 6px;
+      outline: none;
+    }
+    p {
+      margin: 16px 0 24px 0;
+      font-size: 1rem;
+      color: #555;
+    }
+    #restart {
+      padding: 10px 24px;
+      font-size: 1rem;
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      background: #0066cc;
+      color: #fff;
+    }
+    .char {
+      display: inline;
+      font-weight: 500;
+    }
+    .char.correct {
+      color: #22c55e;
+      background: #dcfce7;
+    }
+    .char.incorrect {
+      color: #ef4444;
+      background: #fef2f2;
+    }
+    .char.current {
+      border-bottom: 3px solid #0066cc;
+    }
+  </style>
+</head>
+<body>
+  <h1>Typing Trainer</h1>
+  <div id="sentence"></div>
+  <input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+  <p><span id="wpm">0</span> WPM · <span id="accuracy">100</span>% · <span id="timer">0.0</span>s</p>
+  <button id="restart">Nueva frase</button>
+  <script>
+    const SENTENCES = [
+      'El veloz murciélago hindú comía feliz cardillo y kiwi.',
+      'La cigüeña tocaba el saxofón detrás del palenque de paja.',
+      'Programar en JavaScript por la mañana despeja la mente.',
+      'Un pingüino curioso observaba las estrellas desde el iglú.',
+      'El pequeño zorro saltó sobre el perro perezoso y dormido.',
+      'Escribir rápido y sin errores requiere práctica diaria constante.',
+      'La química y la física explican casi todos los fenómenos naturales.',
+      'Ayer compré manzanas, peras y naranjas en el mercado del pueblo.',
+      'El río Amazonas es el más caudaloso de todo el planeta Tierra.',
+      'Aprender a mecanografiar mejora tu productividad de forma notable.',
+      'Los gatos duermen muchas horas durante el día y cazan de noche.',
+      'Una buena taza de café acompaña las largas jornadas de código.',
+      'El teclado mecánico ofrece una respuesta táctil muy agradable.',
+      'Nunca subestimes el poder de una pausa para descansar la vista.',
+      'La montaña nevada brillaba bajo el sol del amanecer invernal.',
+      'Practica todos los días y verás progresos en pocas semanas.',
+      'El científico anotó cuidadosamente cada uno de sus resultados.',
+      'Viajar abre la mente y enseña a valorar otras culturas lejanas.',
+      'La música clásica ayuda a muchos a concentrarse mientras trabajan.',
+      'El jardín estaba lleno de flores rojas, amarillas y violetas.',
+      'Guarda tu trabajo con frecuencia para evitar perder tus avances.',
+      'El faro guiaba a los barcos perdidos en la noche tormentosa.',
+      'Leer buenos libros amplía el vocabulario y mejora la escritura.',
+      'El café humeante despertó por fin a todo el equipo cansado.',
+      'Los delfines nadan en grupos y se comunican con silbidos agudos.',
+      'Una idea sencilla, bien ejecutada, vale más que mil complicadas.',
+      'El reloj antiguo marcaba las horas con un sonido muy profundo.',
+      'Corregir errores a tiempo ahorra muchos dolores de cabeza futuros.',
+      'La biblioteca guardaba miles de historias esperando ser leídas.',
+      'El chef preparó un plato exquisito con verduras frescas del huerto.',
+      'Respira hondo, mantén la calma y escribe una letra tras otra.',
+      'El satélite orbitaba la Tierra tomando fotografías del océano.',
+      'Cada palabra cuenta cuando intentas transmitir una idea clara.',
+      'El niño dibujó un dragón enorme con alas de colores brillantes.',
+      'La lluvia caía suavemente sobre los tejados del viejo barrio.',
+      'Un buen descanso nocturno mejora la memoria y el estado de ánimo.',
+      'El puente colgante temblaba con el viento del atardecer frío.',
+      'Ordena tus tareas por prioridad y avanza paso a paso cada día.',
+      'El cielo se tiñó de naranja mientras el sol se ocultaba lento.',
+      'La abeja laboriosa recogía néctar de flor en flor sin descanso.',
+      'Escuchar con atención es tan importante como hablar con claridad.',
+      'El tren atravesó túneles oscuros y valles verdes muy extensos.',
+      'Con paciencia y esfuerzo cualquier meta acaba siendo alcanzable.',
+      'El pintor mezcló azul y amarillo para lograr un verde intenso.',
+      'Los relámpagos iluminaron el cielo durante la fuerte tormenta.',
+      'Guardar silencio a veces dice mucho más que cualquier palabra.',
+      'El explorador cruzó el desierto siguiendo las antiguas estrellas.',
+      'Una sonrisa sincera puede cambiar por completo el día de alguien.',
+      'La tecnología avanza deprisa y transforma nuestra vida cotidiana.',
+      'Termina lo que empiezas y celebra cada pequeño logro conseguido.',
+    ];
+
+    let current = '';
+    let startTime = null;
+    let errors = 0;
+
+    function loadSentence() {
+      current = SENTENCES[Math.floor(Math.random() * SENTENCES.length)];
+      startTime = null;
+      errors = 0;
+      document.getElementById('typed').value = '';
+      const spans = current.split('').map(c => `<span class="char">${c}</span>`).join('');
+      document.getElementById('sentence').innerHTML = spans;
+      document.getElementById('typed').focus();
+    }
+
+    function render(typed) {
+      const spans = document.querySelectorAll('#sentence .char');
+      for (let i = 0; i < spans.length; i++) {
+        if (i < typed.length) {
+          if (typed[i] === current[i]) {
+            spans[i].className = 'char correct';
+          } else {
+            spans[i].className = 'char incorrect';
+          }
+        } else if (i === typed.length) {
+          spans[i].className = 'char current';
+        } else {
+          spans[i].className = 'char';
+        }
+      }
+    }
+
+    function finishSentence() {
+      const segundos = (Date.now() - startTime) / 1000;
+      const wpm = Math.round((current.length / 5) / (segundos / 60));
+      const precision = Math.round(100 * current.length / (current.length + errors));
+      document.getElementById('wpm').textContent = wpm;
+      document.getElementById('accuracy').textContent = precision;
+      document.getElementById('timer').textContent = segundos.toFixed(1);
+      loadSentence();
+    }
+
+    document.getElementById('typed').addEventListener('input', function(e) {
+      if (startTime === null) startTime = Date.now();
+      if (e.target.value.length > 0 && e.target.value[e.target.value.length - 1] !== current[e.target.value.length - 1]) errors++;
+      render(e.target.value);
+      if (e.target.value === current) finishSentence();
+    });
+
+    document.getElementById('restart').addEventListener('click', loadSentence);
+    loadSentence();
+  </script>
+</body>
+</html>
